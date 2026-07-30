@@ -6,7 +6,7 @@
 #' Work-horse behind the \code{cores} options. Uses \code{lapply()} when
 #' \code{cores = 1}, forked workers (\code{parallel::mclapply}) on Unix-alikes,
 #' and a PSOCK cluster on Windows. Tasks must be independent and deterministic
-#' given their inputs (all call sites warm-start local optimisers or evaluate
+#' given their inputs (all call sites warm-start local optimizers or evaluate
 #' pure functions), so the result is identical for any number of cores.
 #' @param X A vector/list to iterate over.
 #' @param FUN Function of one element of \code{X}.

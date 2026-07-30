@@ -845,8 +845,8 @@ rsdc_estimate <- function(method = c("tvtp", "noX", "const"),
   # against local optima). A warm start (control$start) disables multi-start.
   # Alternatively, control$start may be an "rsdc_starts" object (data-driven
   # warm starts for high-dimensional problems, see rsdc_starts()): each start
-  # is refined by the local optimiser (the global search is skipped) and the
-  # highest-likelihood fit is kept. control$cores parallelises whichever
+  # is refined by the local optimizer (the global search is skipped) and the
+  # highest-likelihood fit is kept. control$cores parallelizes whichever
   # multi-start form is active; the backends never see it there (no nested
   # parallelism). Since 1.7-0 a plain single fit ignores cores: parallelism
   # lives across the independent searches of the multi-start forms, not
@@ -885,7 +885,7 @@ rsdc_estimate <- function(method = c("tvtp", "noX", "const"),
                            numeric(length(fits[[1]]$par))))
     best <- which.max(start_logliks)
     # Recompute the winning fit with the user's compute_se setting,
-    # warm-starting the local optimiser at the winner's parameters.
+    # warm-starting the local optimizer at the winner's parameters.
     final_ctrl <- control; final_ctrl$n_starts <- NULL; final_ctrl$cores <- NULL
     final_ctrl$start <- fits[[best]]$par
     fit <- fit_once(final_ctrl)
@@ -908,7 +908,7 @@ rsdc_estimate <- function(method = c("tvtp", "noX", "const"),
               "Inspect fit$start_logliks and consider increasing ",
               "control$n_starts.")
     # Recompute the winning fit with the user's compute_se setting, warm-starting the
-    # local optimiser at the winner's parameters (avoids repeating the global search).
+    # local optimizer at the winner's parameters (avoids repeating the global search).
     final_ctrl <- control; final_ctrl$n_starts <- NULL; final_ctrl$cores <- NULL
     final_ctrl$seed <- seeds[best]; final_ctrl$start <- fits[[best]]$par
     fit <- fit_once(final_ctrl)

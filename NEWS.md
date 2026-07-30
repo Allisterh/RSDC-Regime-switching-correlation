@@ -42,14 +42,14 @@
   point is kept (the best DE point is not always in the best basin).
 - Replication diagnostic: with `control$n_starts >= 2`, a warning is issued
   when the best log-likelihood is reached by only one of the independent
-  searches (tolerance 2.5 log-points), signalling a possibly non-global
+  searches (tolerance 2.5 log-points), signaling a possibly non-global
   optimum. `control = list(n_starts = 4, cores = 4)` is the recommended
   protocol for multimodal surfaces (e.g. `"noX"` with N >= 3); the default
   remains a single search.
 - `rsdc_starts()` is unchanged and remains a fast deterministic complement:
   when both routes agree, the optimum is cross-certified.
-- Behavior change: `cores > 1` on a plain single fit no longer enables
-  DEoptim's internal `parallelType`; parallelism lives across the
+- Behavior change: `cores > 1` on a plain single fit no longer enables the
+  internal `parallelType` of DEoptim; parallelism lives across the
   independent searches of the multi-start forms.
 - New dataset `ff5ind`: daily value-weighted returns of five Fama-French
   industry portfolios (Manuf, Enrgy, HiTec, Hlth, Utils; Fama & French,
@@ -68,17 +68,17 @@
   average-correlation sub-periods (positive definite by construction), with
   `n_starts` shrinkage variants as protection against local optima.
 - `rsdc_estimate()` accepts an `rsdc_starts` object via `control$start`: each
-  start is refined by the local optimiser (the global search is skipped), the
+  start is refined by the local optimizer (the global search is skipped), the
   highest-likelihood fit is kept, and the returned object carries
   `start_logliks` (spread across starts) and `start_pars` (per-start optima).
-  `control$cores` parallelises both multi-start forms (`n_starts` seeds or
+  `control$cores` parallelizes both multi-start forms (`n_starts` seeds or
   `rsdc_starts` warm starts); for a plain single fit it is forwarded to the
   backends, where `cores > 1` enables parallel DEoptim (`parallelType = 1`),
   as before.
 - New `cores` argument for `rsdc_bootstrap()` and `rsdc_corr_bands()`:
   task-level parallelism via the base `parallel` package (forked workers on
   Unix-alikes, a PSOCK cluster on Windows). All random draws are generated up
-  front from one uninterrupted RNG stream and each parallelised task is
+  front from one uninterrupted RNG stream and each parallelized task is
   deterministic given its inputs, so results are identical for any number of
   cores; only the wall time changes.
 - Bug fix: the estimation backends no longer call `set.seed()` when a warm

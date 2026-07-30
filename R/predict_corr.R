@@ -47,7 +47,7 @@
 #'                 \emph{future} information beyond time \eqn{t} (the OOS window is initialized from
 #'                 the in-sample terminal filtered state). Note these condition on the
 #'                 \emph{contemporaneous} \eqn{U_t}, so they are a real-time \emph{nowcast}, not a
-#'                 strictly pre-observation one-step-ahead forecast; for the latter use
+#'                 one-step-ahead forecast formed before the covariate is seen; for that use
 #'                 \code{\link{rsdc_forecast_ahead}}. The full-sample case uses \emph{smoothed}
 #'                 probabilities \eqn{\Pr(S_t \mid \Omega_T)}. The returned
 #'                 \code{smoothed_probs} field always contains the smoothed probabilities.
