@@ -46,15 +46,19 @@
 # Source from the package root: source("inst/simulation/run_mc_recovery_study.R")
 # =============================================================================
 
-if (requireNamespace("RSDC", quietly = TRUE)) {
-  library("RSDC")
+# How the package is loaded here is replayed verbatim on PSOCK workers below
+# (forked workers inherit it, PSOCK workers do not), so a development
+# load_all() session parallelises the same way an installed package does.
+LOAD_RSDC <- if (requireNamespace("RSDC", quietly = TRUE)) {
+  function() library("RSDC")
 } else if (requireNamespace("devtools", quietly = TRUE)) {
   root <- tryCatch(rprojroot::find_root(rprojroot::has_file("DESCRIPTION")),
                    error = function(e) getwd())
-  devtools::load_all(root)
+  function() devtools::load_all(root)
 } else {
   stop("Install RSDC (or 'devtools' for development) before running this script.")
 }
+LOAD_RSDC()
 stopifnot(utils::packageVersion("RSDC") >= "1.7.0")
 
 # -- Global configuration ------------------------------------------------------
@@ -70,7 +74,11 @@ K4_grid  <- if (SMOKE) 2L   else c(2L, 3L, 5L)           # case-4 K sweep
 MC_CORES <- {
   env <- suppressWarnings(as.integer(Sys.getenv("MC_CORES", "")))
   if (!is.na(env) && env >= 1L) env
-  else max(1L, parallel::detectCores() - 2L)
+  else {
+    # detectCores() may return NA on some platforms; fall back to serial.
+    dc <- parallel::detectCores()
+    if (is.na(dc) || !is.finite(dc)) 1L else max(1L, dc - 2L)
+  }
 }
 CTRL <- list(compute_se = FALSE)     # SEs play no role in bias/RMSE
 # Second arm for the multimodal N = 3 cases (4 and 5): the documented
@@ -331,15 +339,25 @@ raw <- if (.Platform$OS.type == "unix") {
   parallel::mclapply(seq_len(nrow(tasks)), run_task,
                      mc.cores = MC_CORES, mc.preschedule = FALSE)
 } else {
-  # Windows: PSOCK cluster with load balancing; per-task seeding makes the
-  # results identical to the forked path, in the same order.
+  # Windows: PSOCK cluster with load balancing. parLapplyLB returns results in
+  # input order and every task self-seeds, so the output matches the forked
+  # path exactly. Globals are exported first, then each worker loads RSDC the
+  # same way the master did (installed package or development load_all).
   cl <- parallel::makeCluster(MC_CORES)
-  out <- tryCatch({
-    parallel::clusterEvalQ(cl, suppressMessages(library("RSDC")))
+  tryCatch({
     parallel::clusterExport(cl, ls(envir = .GlobalEnv), envir = .GlobalEnv)
-    parallel::parLapplyLB(cl, seq_len(nrow(tasks)), run_task)
+    parallel::clusterEvalQ(cl, {
+      suppressMessages(LOAD_RSDC())
+      # Forked workers inherit these from the master; PSOCK workers must be
+      # told, or BLAS threads oversubscribe and the RNG kind may differ.
+      if (requireNamespace("RhpcBLASctl", quietly = TRUE))
+        RhpcBLASctl::blas_set_num_threads(1L)
+      RNGkind("Mersenne-Twister", "Inversion", "Rejection")
+    })
+    # chunk.size = 1L: without it parLapplyLB pre-splits into 2 * nworkers
+    # static chunks, which would undo the descending-weight ordering above.
+    parallel::parLapplyLB(cl, seq_len(nrow(tasks)), run_task, chunk.size = 1L)
   }, finally = parallel::stopCluster(cl))
-  out
 }
 elapsed_all <- proc.time()["elapsed"] - t0_all
 ok_runs <- vapply(raw, is.data.frame, logical(1L))

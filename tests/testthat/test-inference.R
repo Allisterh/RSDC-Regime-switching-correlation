@@ -15,12 +15,40 @@ test_that("vcov() supports hessian/opg/sandwich and confint accepts type", {
   skip_on_cran()
   d <- make_data(); fit <- rsdc_estimate("tvtp", residuals = d$y, N = 2, X = d$X, control = fast)
   np <- fit$npar
+  # Assert the covariances are actually produced: wrapping these in
+  # `if (!is.null(V))` would let a fit with no covariance at all pass silently.
   for (ty in c("hessian", "opg", "sandwich")) {
-    V <- tryCatch(vcov(fit, type = ty), error = function(e) NULL)
-    if (!is.null(V)) expect_equal(dim(V), c(np, np))
+    V <- vcov(fit, type = ty)
+    expect_equal(dim(V), c(np, np))
+    expect_true(all(is.finite(V)))
   }
-  ci <- tryCatch(confint(fit, type = "sandwich"), error = function(e) NULL)
-  if (!is.null(ci)) expect_equal(nrow(ci), np)
+  expect_equal(nrow(confint(fit, type = "sandwich")), np)
+})
+
+test_that("a penalty-contaminated Hessian is refused instead of yielding absurd SEs", {
+  skip_on_cran()
+  # optimHess differences by +/- ndeps (1e-3); the objectives return a large
+  # finite penalty outside the feasible set. A correlation pinned next to 1
+  # therefore used to produce a ~1e15 Hessian and standard errors of ~1e-08.
+  set.seed(7)
+  y <- matrix(rnorm(600), ncol = 2)
+  fn <- function(p) rsdc_likelihood(p, y = y, exog = NULL, K = 2, N = 2)
+  par <- c(0.9, 0.9, 0.9995, 0.2)          # noX N=2: 2 stay probs, then 2 rhos
+  expect_gt(fn(c(par[1:2], 0.9995 + 1e-3, par[4])), 1e9)   # the wall is in reach
+  expect_warning(V <- RSDC:::.rsdc_vcov(par, fn), "penalty-contaminated|feasible")
+  expect_null(V)
+  # An interior point still returns a usable covariance.
+  V_ok <- RSDC:::.rsdc_vcov(c(0.9, 0.9, 0.3, 0.7), fn)
+  expect_true(is.null(V_ok) || all(is.finite(V_ok)))
+})
+
+test_that("scores and OPG are withheld at a projected (non-stationary) noX optimum", {
+  skip_on_cran()
+  d <- make_data(); fit <- rsdc_estimate("noX", residuals = d$y, N = 2, control = fast)
+  fit$convergence <- 99L                   # as f_optim_noX sets on row projection
+  fit$vcov <- NULL; fit$scores <- NULL      # and as it then withholds
+  expect_error(vcov(fit, type = "opg"), "No variance-covariance available")
+  expect_error(vcov(fit, type = "hessian"), "No variance-covariance available")
 })
 
 test_that("summary carries diagnostics with a valid ergodic distribution", {

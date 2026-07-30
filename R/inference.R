@@ -78,7 +78,12 @@
     if (is.null(bread)) stop("Sandwich covariance needs the Hessian-based vcov.")
     V <- bread %*% meat %*% bread
   }
-  if (!is.null(V)) dimnames(V) <- dimnames(object$vcov)
+  if (!is.null(V)) {
+    # object$vcov is NULL for OPG on a singular Hessian; fall back to coef names.
+    dn <- if (!is.null(object$vcov)) dimnames(object$vcov) else
+      list(names(object$coefficients), names(object$coefficients))
+    dimnames(V) <- dn
+  }
   V
 }
 

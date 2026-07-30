@@ -14,9 +14,9 @@
 ^src/.*\.dll$
 ^src/.*\.dylib$
 ^.*\.DS_Store$
-^inst/simulation/results/\.RData$
-^inst/simulation/results/\.Rhistory$
-^inst/simulation/results/\.Rapp\.history$
+^inst/simulation/plots$
+^inst/simulation/results$
+^dist$
 ^vignettes/RSDC_cache$
 ^vignettes/RSDC_files$
 ^vignettes/.*\.html$

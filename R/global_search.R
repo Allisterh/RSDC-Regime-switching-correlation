@@ -8,8 +8,11 @@
 #    row-simplex constraint AND floors every transition probability (an
 #    unbounded softmax lets the search kill a regime, leaving the likelihood
 #    flat in the dead regime's correlations and freezing the refinement);
-#    +/-4 is the package's historical [0.01, 0.99] box on the log-odds scale
-#    (logit(0.99) = 4.6). noX with N = 2 keeps its natural head: the two
+#    +/-4 is the historical [0.01, 0.99] box mapped to the log-odds scale
+#    (logit(0.99) = 4.6), but note the softmax image is not that box: with
+#    N = 3 an individual entry can reach ~3e-4 while a stay probability
+#    reaches ~0.98. The guarantee is positivity, not a uniform floor.
+#    noX with N = 2 keeps its natural head: the two
 #    stay probabilities are unconstrained jointly, the box is fully feasible;
 #  - tvtp head: the usual beta box (the logistic/softmax link is always valid).
 #
@@ -23,6 +26,11 @@
 .RSDC_TOP_K     <- 3L     # refined candidates per search
 .RSDC_DIV_DIST  <- 0.10   # min normalized RMS distance between candidates
 .RSDC_LOGIT_BOX <- 4      # |softmax logit| bound for the noX (N >= 3) head
+.RSDC_PENALTY_MIN <- 1e9  # objective values at/above this are the infeasibility
+                          # penalty (1e10), not a likelihood
+.RSDC_HESS_MAX  <- 1e8    # |Hessian| entries above this mean the penalty wall
+                          # fell inside optimHess's finite-difference step;
+                          # genuine log-likelihood curvature is far smaller
 .RSDC_AGREE_TOL <- 2.5    # log-lik tolerance of the replication (agreement)
                           # check across independent searches; refits of the
                           # same optimum from different seeds scatter by

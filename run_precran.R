@@ -98,6 +98,7 @@ if (length(chk$notes))    message("Notes: ", length(chk$notes))
 
 # 10) Build source tarball
 message("\n==> Building source tarball")
+dir.create("dist", showWarnings = FALSE)   # else build() writes a *file* named dist
 pkgfile <- devtools::build(path = "dist", quiet = TRUE)
 message("Built: ", pkgfile)
 

@@ -806,6 +806,11 @@ rsdc_estimate <- function(method = c("tvtp", "noX", "const"),
     stop(sprintf("X must have the same number of rows as residuals (nrow(X) = %d, nrow(residuals) = %d).",
                  nrow(as.matrix(X)), nrow(residuals)))
 
+  if (nrow(residuals) < 2L)
+    stop("residuals must have at least 2 rows (nrow(residuals) = ",
+         nrow(residuals), "); a correlation model cannot be identified from ",
+         "a single observation.")
+
   # Correlation-only model: columns are assumed mean-zero, unit-variance. Warn (do not
   # auto-transform) when inputs deviate materially so raw returns are not silently misspecified.
   if (is.matrix(residuals)) {
@@ -912,7 +917,9 @@ rsdc_estimate <- function(method = c("tvtp", "noX", "const"),
     fit <- fit_once(fc)   # single fit: cores is ignored since 1.7-0 (no DEoptim parallelType)
   }
 
-  out <- .rsdc_finalize(fit, method = method, N = N, K = ncol(residuals), p = p_x, call = cl)
+  out <- .rsdc_finalize(fit, method = method, N = N, K = ncol(residuals), p = p_x, call = cl,
+                        se_requested = is.null(control$compute_se) ||
+                                       isTRUE(control$compute_se))
   if (!is.null(start_logliks)) {
     out$n_starts      <- n_starts
     out$start_logliks <- start_logliks

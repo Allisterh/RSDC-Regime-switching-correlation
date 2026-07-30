@@ -1,4 +1,21 @@
 # Changes in Version 1.7-0 (DA,BS,RN)
+- Bug fix (standard errors): the numerical Hessian is now rejected when the
+  optimum sits within the finite-difference step of the feasible boundary
+  (a correlation within ~2e-3 of +/-1, or a nearly singular correlation
+  matrix). The objectives return a large finite penalty there, so the
+  differenced Hessian was huge but finite and its inverse produced absurd,
+  silently reported standard errors (e.g. 2e-08). `vcov()`/`summary()`/
+  `confint()` now return `NA`/`NULL` with an explanatory warning instead.
+- `vcov(type = "opg")` no longer requires the Hessian-based covariance: OPG
+  needs only the per-observation scores, which are now stored whenever
+  `compute_se = TRUE`. Scores are still withheld (and all covariance
+  estimators refused) when a `"noX"` transition row had to be projected onto
+  the simplex, since that point is not a stationary optimum.
+- `Depends` is now `R (>= 4.0)`: the package compiles C++11 (from R 4.0 the
+  default C++ standard) and declaring `CXX_STD` explicitly would raise an
+  R CMD check NOTE.
+- `rsdc_estimate()` now rejects fewer than two observations instead of
+  returning a degenerate fit.
 - Windows build fix: `src/Makevars`/`src/Makevars.win` now link BLAS/LAPACK
   explicitly (`$(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS)`), as required by
   RcppArmadillo. Without it, `R CMD INSTALL` on Windows failed at the link
@@ -17,7 +34,7 @@
   matrix, so the out-of-the-box global search is feasible at any K (the
   natural box has essentially no feasible point from K ~ 5 on). For
   `method = "noX"` with N >= 3 the transition head is searched as bounded
-  per-row softmax logits (the historical [0.01, 0.99] box on the log-odds
+  per-row softmax logits (roughly the historical [0.01, 0.99] box on the log-odds
   scale), which removes the row-simplex penalty wall while keeping every
   regime reachable; the N = 2 head and all natural-parameter results are
   unchanged. Within each search, the top three mutually distant members of

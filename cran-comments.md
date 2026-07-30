@@ -23,11 +23,11 @@ See NEWS.md for the full history.
 * R-hub: Windows, Ubuntu (R devel) (results to be confirmed at submission)
 
 ## R CMD check results
-0 errors | 0 warnings | 0 notes
+0 errors | 1 warning | 0 notes
 
-(Local `--as-cran` check; a clang `-Wfixed-enum-extension` warning appears
-locally but originates in R's own headers, not package code — see the
-maintainer notes below. It does not appear on CRAN's build machines.)
+The warning is a clang `-Wfixed-enum-extension` diagnostic emitted while
+compiling against R's own headers (`R_ext/Boolean.h`), not package code; it
+does not appear on CRAN's build machines. See the maintainer notes below.
 
 ## Reverse dependencies
 There are no reverse dependencies on CRAN.

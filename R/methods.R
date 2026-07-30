@@ -16,8 +16,30 @@
 #' @importFrom stats optimHess
 #' @noRd
 .rsdc_vcov <- function(par, fn, ...) {
+  # The objectives return a large finite penalty (.RSDC_PENALTY) outside the
+  # feasible set, and optimHess differences the parameters by +/- ndeps
+  # (1e-3 by default). At a boundary optimum - a correlation within ~2e-3 of
+  # +/-1, or a nearly singular correlation matrix - the penalty wall therefore
+  # falls inside the differencing step and produces a huge but perfectly finite
+  # Hessian, whose inverse yields absurd (near-zero) standard errors. Refuse
+  # such a Hessian instead of reporting nonsense.
+  f0 <- tryCatch(fn(par, ...), error = function(e) NA_real_)
+  if (!is.finite(f0) || f0 >= .RSDC_PENALTY_MIN) {
+    warning("Standard errors are unavailable: the optimum lies on (or outside) ",
+            "the feasible boundary, where the likelihood is penalized. ",
+            "Refit from a different start or interpret the fit without SEs.",
+            call. = FALSE)
+    return(NULL)
+  }
   H <- tryCatch(stats::optimHess(par, fn, ...), error = function(e) NULL)
   if (is.null(H) || any(!is.finite(H))) return(NULL)
+  if (max(abs(H)) >= .RSDC_HESS_MAX) {
+    warning("Standard errors are unavailable: the numerical Hessian is ",
+            "penalty-contaminated (a parameter sits within the finite-difference ",
+            "step of its feasible boundary). Refit at an interior optimum.",
+            call. = FALSE)
+    return(NULL)
+  }
   V <- tryCatch(solve(H), error = function(e) NULL)
   if (is.null(V) || any(!is.finite(V))) return(NULL)
   V
@@ -53,7 +75,7 @@
 
 #' Attach metadata, names, standard errors, and class to a backend fit
 #' @noRd
-.rsdc_finalize <- function(fit, method, N, K, p, call) {
+.rsdc_finalize <- function(fit, method, N, K, p, call, se_requested = TRUE) {
   fit$method <- method
   fit$N      <- if (method == "const") 1L else as.integer(N)
   fit$K      <- as.integer(K)
@@ -81,8 +103,15 @@
   # Mean covariate (tvtp) used for natural-scale transition SEs and diagnostics.
   if (method == "tvtp" && !is.null(fit$X)) fit$avg_X <- colMeans(fit$X)
 
-  # Per-observation scores for OPG / sandwich standard errors (item 8).
-  if (!is.null(fit$vcov) && !is.null(fit$residuals))
+  # Per-observation scores for OPG / sandwich standard errors (item 8). Stored
+  # whenever SEs were requested, independently of whether the Hessian inverted:
+  # OPG needs only the scores, and a merely singular Hessian is the case where
+  # that fallback is wanted. Excluded, however, is convergence == 99L, which
+  # f_optim_noX sets when a transition row had to be projected onto the simplex:
+  # that point is not a stationary optimum, so no covariance of any flavour is a
+  # valid basis for inference there and the suppression must not be bypassed.
+  if (isTRUE(se_requested) && !is.null(fit$residuals) &&
+      !identical(as.integer(fit$convergence), 99L))
     fit$scores <- .rsdc_scores(fit$par, method, fit$residuals, fit$X, K, fit$N)
 
   # Filtered/smoothed regime probabilities for plot() and diagnostics (items 4, 5).
@@ -220,9 +249,19 @@ vcov.rsdc_fit <- function(object, type = c("hessian", "opg", "sandwich", "bootst
     return(rsdc_bootstrap(object, B = B, X = dots$X, seed = dots$seed,
                           cores = cores)$vcov)
   }
-  if (is.null(object$vcov))
-    stop("No variance-covariance available (Hessian singular/unavailable). ",
-         "Refit with control = list(compute_se = TRUE) at an interior optimum.")
+  # "hessian" and "sandwich" need the Hessian bread; "opg" needs only the
+  # per-observation scores, so it remains available when the Hessian alone is
+  # singular (scores are withheld where no covariance is valid, e.g. a projected
+  # non-stationary point, and .rsdc_robust_vcov then errors informatively).
+  if (is.null(object$vcov) && !(type == "opg" && !is.null(object$scores)))
+    stop("No variance-covariance available (Hessian singular/unavailable, or ",
+         "the fit did not converge to an interior optimum). Refit with ",
+         "control = list(compute_se = TRUE) from a different start.")
+  if (is.null(object$vcov) && type == "opg" &&
+      !identical(as.integer(object$convergence), 0L))
+    warning("Using OPG standard errors at a fit that did not converge cleanly ",
+            "(convergence = ", object$convergence, "); interpret with caution.",
+            call. = FALSE)
   V <- .rsdc_robust_vcov(object, type)
   if (is.null(V)) stop("Requested covariance (", type, ") is unavailable (singular).")
   V
