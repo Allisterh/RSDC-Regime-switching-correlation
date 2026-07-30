@@ -23,10 +23,10 @@
   linkers tolerate the undefined symbols, which is why the omission was
   invisible on the development machine.
 - The package article (methodology, a strictly out-of-sample five-industry
-  study, and a Monte Carlo validation) is developed in a separate repository,
-  <https://github.com/ArdiaD/RSDC-paper>, and is reproducible from data shipped
-  with the package; it is no longer shipped as a package vignette. The package
-  ships the lightweight "Getting started" vignette (`rsdc-intro.Rmd`).
+  study, and a Monte Carlo validation) is developed separately and is
+  reproducible from data shipped with the package; it is no longer shipped as a
+  package vignette. See `citation("RSDC")` for the current reference. The
+  package ships the lightweight "Getting started" vignette (`rsdc-intro.Rmd`).
 - Reparameterized global search: `rsdc_estimate()`'s DEoptim stage now
   explores canonical partial correlations (Joe, 2006, J. Multivariate
   Analysis 97(10), 2177-2189) instead of raw pairwise correlations. Every

@@ -63,7 +63,7 @@ c(AIC = AIC(fit), BIC = BIC(fit))
 table(rsdc_viterbi(fit))
 # Getting-started vignette:  browseVignettes("RSDC")
 # The companion article (methodology + a five-industry out-of-sample study)
-# is developed at https://github.com/ArdiaD/RSDC-paper ; see citation("RSDC").
+# is reproducible from the packaged data; see citation("RSDC").
 }
 
 }
