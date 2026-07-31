@@ -73,7 +73,9 @@ rsdc_viterbi <- function(object, residuals = NULL, X = NULL) {
   pi1 <- as.numeric(crossprod(P_t(1), rep(1 / N, N)))
   pi1[pi1 <= 0] <- .Machine$double.xmin
   delta[, 1] <- log(pi1) + logdens[, 1]
-  for (t in 2:Tn) {
+  # seq_len(Tn)[-1], not 2:Tn: with a single observation the latter counts
+  # downwards to c(2, 1) and indexes past the end of the data.
+  for (t in seq_len(Tn)[-1]) {
     lp <- logP(t)                      # lp[i, s] = log Pr(S_t = s | S_{t-1} = i)
     for (s in seq_len(N)) {
       val <- delta[, t - 1] + lp[, s]
