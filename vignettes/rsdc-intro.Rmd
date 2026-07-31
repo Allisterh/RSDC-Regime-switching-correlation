@@ -59,7 +59,9 @@ information at the MLE), and `confint()` gives Wald intervals:
 
 ```{r summary}
 summary(fit)
-head(confint(fit))
+# Standard errors are unavailable when the optimum sits on the feasible
+# boundary, so guard the interval call rather than assume it succeeds.
+if (!is.null(fit$vcov)) head(confint(fit))
 ```
 
 ## Model comparison
@@ -128,8 +130,12 @@ each, and returns pointwise quantile bands (one matrix per asset pair, with
 columns `fit`, `lower`, `upper`):
 
 ```{r bands}
-bands <- rsdc_corr_bands(fit, B = 100, seed = 1)
-head(bands[[1]])
+# Bands are drawn from the estimated sampling distribution, so they need a
+# covariance; skip gracefully if this quick fit did not produce one.
+if (!is.null(fit$vcov)) {
+  bands <- rsdc_corr_bands(fit, B = 100, seed = 1)
+  head(bands[[1]])
+}
 ```
 
 **Most likely regime path (Viterbi).** `rsdc_viterbi()` returns the single most

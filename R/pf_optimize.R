@@ -1,3 +1,29 @@
+# Validate the per-period inputs before reconstructing Sigma_t = D R D. A
+# negative or non-finite "volatility", or a correlation outside (-1, 1), yields
+# a covariance matrix that is silently wrong rather than one the optimizer
+# rejects, so fail loudly at the offending period instead.
+#' @noRd
+.rsdc_check_cov_inputs <- function(sigma_vals, R, t) {
+  if (any(!is.finite(sigma_vals)) || any(sigma_vals <= 0))
+    stop("sigma_matrix must hold finite positive standard deviations; ",
+         "row ", t, " does not.", call. = FALSE)
+  off <- R[upper.tri(R)]
+  if (any(!is.finite(off)) || any(abs(off) >= 1))
+    stop("predicted_corr must hold finite correlations in (-1, 1); ",
+         "row ", t, " does not.", call. = FALSE)
+  invisible(TRUE)
+}
+
+# Report, once, how often the optimizer failed and equal weights were used.
+#' @noRd
+.rsdc_warn_fallback <- function(n_fallback, n_obs, fun) {
+  if (n_fallback > 0L)
+    warning(fun, "(): the optimizer failed in ", n_fallback, " of ", n_obs,
+            " periods; equal weights were used there. See $n_fallback.",
+            call. = FALSE)
+  invisible(NULL)
+}
+
 # Coerce the returns matrix y to T x K and align its columns with value_cols.
 # y is documented to be in value_cols order; when value_cols is a character
 # vector and y carries column names we can verify that. If the names match as a
@@ -119,6 +145,7 @@ rsdc_minvar <- function(sigma_matrix, value_cols, predicted_corr, y,
   portfolio_weights <- matrix(NA, nrow = n_obs, ncol = K)
   portfolio_returns <- numeric(n_obs)
   cov_matrices <- vector("list", n_obs)
+  n_fallback <- 0L   # periods where the optimizer failed and equal weights were used
 
   for (t in 1:n_obs) {
     R <- diag(K)
@@ -127,7 +154,9 @@ rsdc_minvar <- function(sigma_matrix, value_cols, predicted_corr, y,
       R[p[1], p[2]] <- R[p[2], p[1]] <- predicted_corr[t, i]
     }
 
-    D <- diag(as.numeric(sigma_matrix[t, value_cols]))
+    sigma_vals <- as.numeric(sigma_matrix[t, value_cols])
+    .rsdc_check_cov_inputs(sigma_vals, R, t)
+    D <- diag(sigma_vals)
     cov_t <- D %*% R %*% D
     cov_matrices[[t]] <- cov_t
 
@@ -145,7 +174,7 @@ rsdc_minvar <- function(sigma_matrix, value_cols, predicted_corr, y,
 
       qp <- quadprog::solve.QP(Dmat, dvec, Amat, bvec, meq = 1)
       qp$solution
-    }, error = function(e) rep(1 / K, K))
+    }, error = function(e) {n_fallback <<- n_fallback + 1L; rep(1 / K, K)})
 
     portfolio_weights[t, ] <- weights
     portfolio_returns[t] <- if (lag) {
@@ -155,12 +184,14 @@ rsdc_minvar <- function(sigma_matrix, value_cols, predicted_corr, y,
     }
   }
 
+  .rsdc_warn_fallback(n_fallback, n_obs, "rsdc_minvar")
   structure(list(
     cov_matrices = cov_matrices,
     weights = portfolio_weights,
     volatility = sd(portfolio_returns, na.rm = TRUE),
     y = y,
-    K = K
+    K = K,
+    n_fallback = n_fallback
   ), class = "minvar_portfolio")
 }
 
@@ -254,6 +285,7 @@ rsdc_maxdiv <- function(sigma_matrix, value_cols, predicted_corr, y,
   portfolio_weights <- matrix(NA, nrow = nrow(sigma_matrix), ncol = K)
   portfolio_returns <- numeric(nrow(sigma_matrix))
   diversification_ratios <- numeric(nrow(sigma_matrix))
+  n_fallback <- 0L   # periods where the solver failed and equal weights were used
 
   LB <- if (long_only) rep(0, K) else rep(-1, K)
   UB <- rep(1, K)
@@ -266,6 +298,7 @@ rsdc_maxdiv <- function(sigma_matrix, value_cols, predicted_corr, y,
     }
 
     sigma_vals <- as.numeric(sigma_matrix[t, value_cols])
+    .rsdc_check_cov_inputs(sigma_vals, R, t)
     cov_t <- diag(sigma_vals) %*% R %*% diag(sigma_vals)
     cov_matrices[[t]] <- cov_t
 
@@ -287,8 +320,14 @@ rsdc_maxdiv <- function(sigma_matrix, value_cols, predicted_corr, y,
         UB = UB,
         control = list(trace = 0, tol = 1e-8)
       )
+      # solnp reports failure through $convergence rather than by erroring;
+      # accepting its parameters regardless would return an unconverged point
+      # as if it were the maximum-diversification portfolio.
+      if (!identical(as.integer(sol$convergence), 0L) ||
+          any(!is.finite(sol$pars)) || abs(sum(sol$pars) - 1) > 1e-6)
+        stop("solnp did not converge to a feasible solution")
       sol$pars
-    }, error = function(e) rep(1 / K, K))
+    }, error = function(e) {n_fallback <<- n_fallback + 1L; rep(1 / K, K)})
 
     portfolio_weights[t, ] <- weights
     portfolio_returns[t] <- if (lag) {
@@ -301,6 +340,7 @@ rsdc_maxdiv <- function(sigma_matrix, value_cols, predicted_corr, y,
     diversification_ratios[t] <- ifelse(is.nan(dr), 1, dr)
   }
 
+  .rsdc_warn_fallback(n_fallback, nrow(sigma_matrix), "rsdc_maxdiv")
   structure(list(
     weights = portfolio_weights,
     returns = portfolio_returns,
@@ -308,6 +348,7 @@ rsdc_maxdiv <- function(sigma_matrix, value_cols, predicted_corr, y,
     mean_diversification = mean(diversification_ratios, na.rm = TRUE),
     K = K,
     assets = value_cols,
+    n_fallback = n_fallback,
     volatility = sd(portfolio_returns, na.rm = TRUE)
   ), class = "maxdiv_portfolio")
 }

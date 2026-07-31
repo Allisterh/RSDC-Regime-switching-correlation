@@ -91,6 +91,9 @@ rsdc_forecast <- function(method = c("tvtp", "noX", "const"),
   con <- list(threshold = 0.7)
   con[names(control)] <- control
   thresh <- con$threshold
+  if (length(thresh) != 1L || !is.numeric(thresh) || !is.finite(thresh) ||
+      thresh <= 0 || thresh >= 1)
+    stop("control$threshold must be a single number strictly between 0 and 1.")
 
   method <- match.arg(method)
   if (method == "tvtp" && is.null(X))

@@ -84,6 +84,9 @@ rsdc_viterbi <- function(object, residuals = NULL, X = NULL) {
 
   path <- integer(Tn)
   path[Tn] <- which.max(delta[, Tn])
+  # A single observation has nothing to backtrack through; seq.int(0, 1) would
+  # otherwise count upwards and index psi out of bounds.
+  if (Tn == 1L) return(path)
   for (t in seq.int(Tn - 1L, 1L)) path[t] <- psi[path[t + 1L], t + 1L]
   path
 }

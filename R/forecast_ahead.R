@@ -49,8 +49,10 @@
 rsdc_forecast_ahead <- function(object, horizon = 10L, residuals = NULL,
                                 X = NULL, X_future = NULL) {
   if (!inherits(object, "rsdc_fit")) stop("object must be an 'rsdc_fit'.")
+  if (length(horizon) != 1L || !is.numeric(horizon) || !is.finite(horizon) ||
+      horizon < 1 || horizon != as.integer(horizon))
+    stop("horizon must be a single finite positive whole number.")
   horizon <- as.integer(horizon)
-  if (horizon < 1L) stop("horizon must be a positive integer.")
   method <- object$method; N <- object$N; K <- object$K
   C <- K * (K - 1) / 2
   if (is.null(residuals)) residuals <- object$residuals
