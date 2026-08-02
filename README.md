@@ -6,16 +6,37 @@ This is particularly useful in financial applications where asset return correla
 
 ## Features
 
-- Hamilton filter supporting both fixed and logistic (TVTP) transition matrices  
-- Log-likelihood functions for model estimation (MLE, DEoptim, etc.)  
-- Conditional correlation forecasting and BIC-based model selection  
-- Portfolio construction tools (e.g., min-variance, max-diversification)  
-- Simulation engine for multivariate regime-switching data with TVTP
+- Three model families through one front end, `rsdc_estimate()`: constant
+  correlations, fixed transition probabilities, and covariate-driven
+  transitions (TVTP) with a logistic link for two regimes and a softmax for
+  more
+- Hamilton filter and smoother implemented in C++ (Rcpp/RcppArmadillo),
+  validated against a pure-R reference to ~1e-8 in the test suite
+- A global search that operates in a canonical partial-correlation space, in
+  which every candidate is a valid positive-definite correlation matrix, so
+  maximum likelihood stays feasible as the cross-section grows; plus
+  data-driven warm starts (`rsdc_starts()`) and a multi-start replication
+  diagnostic
+- A full `"rsdc_fit"` S3 interface: `print`, `summary`, `coef`, `logLik`
+  (so `AIC`/`BIC` work), `vcov`, `confint`, `predict`, `simulate`, `plot`,
+  broom tidiers and `ggplot2::autoplot()`
+- Standard errors from observed information, OPG, sandwich (QML) or a
+  parametric bootstrap; uncertainty bands on the correlation path
+- Forecasting and decoding: `rsdc_forecast()` (in-sample or strictly
+  out-of-sample), `rsdc_forecast_ahead()` (multi-step), `rsdc_viterbi()`
+- Portfolio construction from the implied covariances: `rsdc_minvar()`,
+  `rsdc_maxdiv()`
+- Shipped data: `greenbrown`, `mccc`, `ff5ind`
 
 ## Installation
 
 ```r
-# Install from GitHub
+install.packages("RSDC")
+```
+
+Development version:
+
+```r
 devtools::install_github("ArdiaD/RSDC")
 ```
 

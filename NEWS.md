@@ -1,4 +1,19 @@
 # Changes in Version 1.7-0 (DA,BS,RN)
+- Bug fix: `rsdc_viterbi()` no longer errors on a single-observation input
+  (the forward recursion indexed out of bounds).
+- `rsdc_minvar()`/`rsdc_maxdiv()` validate their inputs before reconstructing
+  the covariance: volatilities must be finite and positive and correlations
+  finite with modulus below one, so a malformed column now raises an
+  informative error naming the offending row instead of silently producing a
+  wrong-signed covariance matrix.
+- `rsdc_maxdiv()` checks that `Rsolnp::solnp()` actually converged (and that
+  its weights are finite and sum to one) rather than accepting whatever it
+  returns. Both optimizers now count the periods in which they fell back to
+  equal weights, report the count as `$n_fallback`, and warn once if it is
+  positive; previously the fallback was silent.
+- `rsdc_forecast_ahead()` validates `horizon`, and `rsdc_forecast()`
+  validates `control$threshold`, instead of failing later with a cryptic
+  message.
 - Bug fix (standard errors): the numerical Hessian is now rejected when the
   optimum sits within the finite-difference step of the feasible boundary
   (a correlation within ~2e-3 of +/-1, or a nearly singular correlation
