@@ -70,3 +70,6 @@ vignettes/RSDC.tex
 vignettes/RSDC.log
 vignettes/RSDC.R
 vignettes/RJwrapper.log
+
+# Local build artifacts (tarballs for CRAN submission)
+dist/
