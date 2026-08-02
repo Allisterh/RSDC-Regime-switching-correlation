@@ -18,16 +18,21 @@ published 2025-09-03) to version 1.7-0. The main changes since 1.1-2 are:
 See NEWS.md for the full history.
 
 ## Test environments
-* Local: macOS Sequoia 15.6, R 4.5.1
+* Local: macOS Tahoe 26.5, R 4.5.2, aarch64 (source tarball, --as-cran)
 * win-builder: R release and R devel (results to be confirmed at submission)
 * R-hub: Windows, Ubuntu (R devel) (results to be confirmed at submission)
 
 ## R CMD check results
 0 errors | 1 warning | 0 notes
 
-The warning is a clang `-Wfixed-enum-extension` diagnostic emitted while
-compiling against R's own headers (`R_ext/Boolean.h`), not package code; it
-does not appear on CRAN's build machines. See the maintainer notes below.
+The warning is not raised by package code. It comes from R's own header
+`R_ext/Boolean.h`, which suppresses `-Wfixed-enum-extension` for Apple clang
+via `#pragma clang diagnostic ignored`. On this machine the C++ compiler
+(Apple clang 21.0.0) no longer recognises that warning group, whereas the R
+installation was built with Apple clang 16.0.0, so the pragma itself triggers
+`-Wunknown-warning-option`. The package's `src/` contains no pragmas and no
+enum declarations; the diagnostic disappears when the compiler matches the
+one R was built with, as on CRAN's build machines.
 
 ## Reverse dependencies
 There are no reverse dependencies on CRAN.
