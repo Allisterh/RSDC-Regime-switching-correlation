@@ -7,6 +7,7 @@
 ^\.github$
 ^CRAN-SUBMISSION$
 ^cran-comments\.md$
+^cran-reply-draft\.txt$
 ^run_precran\.R$
 ^data-raw$
 ^src/.*\.o$
