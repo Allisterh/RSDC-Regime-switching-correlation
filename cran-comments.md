@@ -18,12 +18,33 @@ published 2025-09-03) to version 1.7-0. The main changes since 1.1-2 are:
 See NEWS.md for the full history.
 
 ## Test environments
-* Local: macOS Tahoe 26.5, R 4.5.2, aarch64 (source tarball, --as-cran)
-* win-builder: R release and R devel (results to be confirmed at submission)
-* R-hub: Windows, Ubuntu (R devel) (results to be confirmed at submission)
+* Local: macOS Tahoe 26.5, R 4.5.2, aarch64 (source tarball, --as-cran):
+  0 errors | 1 warning | 0 notes
+* win-builder, R devel (2026-07-30 r90327 ucrt), x86_64-w64-mingw32:
+  0 errors | 0 warnings | 1 note
 
 ## R CMD check results
-0 errors | 1 warning | 0 notes
+No errors. The one warning and the one note are described below; neither is
+raised by package code, and they do not overlap (each environment shows only
+its own).
+
+### win-builder R-devel: "checking compiled code ... NOTE"
+
+The check did not report a finding about the package: it failed to run. The
+note contains an R traceback ending in
+
+    Error in ccE(lines, flags = new_flags, include = include) :
+      'cc' is not on the path
+
+`tools:::ccE()` begins with `if (Sys.which("cc") == "") stop(...)`, so this
+is a missing prerequisite on that build machine rather than a diagnostic
+about the compiled code. The same check completes and reports OK on the
+local macOS build. Everything else on win-builder R-devel passed, including
+`checking whether package 'RSDC' can be installed`, `checking compilation
+flags in Makevars`, `checking for portable use of $(BLAS_LIBS) and
+$(LAPACK_LIBS)`, the tests, and the vignette re-build.
+
+### Local macOS: "checking whether package 'RSDC' can be installed ... WARNING"
 
 The warning is not raised by package code. It comes from R's own header
 `R_ext/Boolean.h`, which suppresses `-Wfixed-enum-extension` for Apple clang
@@ -38,8 +59,9 @@ one R was built with, as on CRAN's build machines.
 There are no reverse dependencies on CRAN.
 
 ## Notes for the maintainer
-* The package contains compiled code (Rcpp/RcppArmadillo). A local clang build
-  may emit a `-Wfixed-enum-extension` warning that originates in R's own headers
-  (Boolean.h), not in package code; it does not appear on CRAN's build machines.
+* The package contains compiled code (Rcpp/RcppArmadillo). `src/Makevars` and
+  `src/Makevars.win` link BLAS/LAPACK explicitly, as RcppArmadillo requires;
+  win-builder confirms the Windows build installs cleanly and that the use of
+  `$(BLAS_LIBS)`/`$(LAPACK_LIBS)` is portable.
 * Examples that estimate a model are wrapped in \donttest{} to keep check times
-  short; the full suite runs locally and on the CI environments above.
+  short; the full suite runs locally and on the environments above.
