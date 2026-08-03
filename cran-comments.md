@@ -1,3 +1,38 @@
+## Resubmission
+
+This is a resubmission of 1.7-0. The previous submission was returned by the
+auto-check service with one NOTE on r-devel-windows-x86_64:
+
+    checking compiled code ... NOTE
+    Error in ccE(lines, flags = new_flags, include = include) :
+      'cc' is not on the path
+    Calls: <Anonymous> ... lapply -> FUN -> lapply -> FUN -> getFunsHdr -> ccE
+    Execution halted
+
+We believe this is not a finding about the package but the check failing to
+start: `tools:::ccE()` begins with `if (Sys.which("cc") == "") stop("'cc' is
+not on the path")`, so it exited before inspecting any object file. The
+Debian flavour of that same submission reported OK on every check, including
+"checking compiled code", and the check completes normally on our own
+machines. We could not find anything to change in the package in response to
+it; if the maintainers would prefer a package-side change, we will gladly
+make one.
+
+This resubmission does contain unrelated improvements found during a further
+audit, which is why the tarball differs from the previous one:
+
+* The optimizer no longer reports a spurious convergence code 52 when the
+  local polish step starts from an already-converged point (this affected the
+  printed output of the documented examples).
+* Standard errors are no longer withheld from legitimate high-curvature fits:
+  the guard against a penalty-contaminated numerical Hessian now tests the
+  finite-difference stencil directly instead of using a fixed magnitude
+  cutoff, which does not scale with the sample size.
+* Portfolio and forecasting inputs are validated (positive volatilities,
+  positive-definite correlation matrices, finite future covariates), and
+  `N` must be a whole number.
+* New regression tests for all of the above.
+
 ## Submission
 
 This is an update of the package already on CRAN (current version 1.1-2,
