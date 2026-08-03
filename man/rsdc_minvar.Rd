@@ -44,6 +44,9 @@ An object of class \code{"minvar_portfolio"}:
 \item{volatility}{Realized standard deviation of portfolio returns (same units as \code{y}).}
 \item{y}{The input \code{y} matrix (coerced to \eqn{T \times K}).}
 \item{K}{Number of assets.}
+\item{n_fallback}{Number of periods in which the quadratic program failed
+and equal weights were used instead. Zero for a clean run; a warning is
+issued once when it is positive.}
 }
 }
 \description{

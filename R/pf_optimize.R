@@ -11,6 +11,17 @@
   if (any(!is.finite(off)) || any(abs(off) >= 1))
     stop("predicted_corr must hold finite correlations in (-1, 1); ",
          "row ", t, " does not.", call. = FALSE)
+  # Element-wise validity is not enough: a vector of individually legal
+  # correlations need not form a correlation matrix. An indefinite R makes the
+  # maximum-diversification objective unbounded below, so solnp can "converge"
+  # to weights whose reported diversification ratio exceeds the sqrt(K) bound
+  # that holds for any genuine correlation matrix. Any probability-weighted
+  # average of positive-definite regime correlations is itself positive
+  # definite, so this can only be reached with externally supplied input.
+  if (inherits(try(chol(R), silent = TRUE), "try-error"))
+    stop("predicted_corr must form a positive-definite correlation matrix; ",
+         "row ", t, " does not (the implied matrix is indefinite).",
+         call. = FALSE)
   invisible(TRUE)
 }
 
@@ -79,6 +90,9 @@
 #'   \item{volatility}{Realized standard deviation of portfolio returns (same units as \code{y}).}
 #'   \item{y}{The input \code{y} matrix (coerced to \eqn{T \times K}).}
 #'   \item{K}{Number of assets.}
+#'   \item{n_fallback}{Number of periods in which the quadratic program failed
+#'     and equal weights were used instead. Zero for a clean run; a warning is
+#'     issued once when it is positive.}
 #' }
 #'
 #' @details
@@ -217,12 +231,20 @@ rsdc_minvar <- function(sigma_matrix, value_cols, predicted_corr, y,
 #' @return
 #' \describe{
 #'   \item{\code{weights}}{\eqn{T \times K} matrix of weights.}
-#'   \item{\code{returns}}{Vector of realized portfolio returns \code{sum(y[t,] * weights[t,])}.}
-#'   \item{\code{diversification_ratios}}{Vector of realized diversification ratios.}
+#'   \item{\code{returns}}{Vector of realized portfolio returns:
+#'     \code{sum(y[t,] * weights[t,])} when \code{lag = FALSE}, and
+#'     \code{sum(y[t,] * weights[t-1,])} when \code{lag = TRUE}, in which case
+#'     the first element is \code{NA}.}
+#'   \item{\code{diversification_ratios}}{Vector of realized diversification
+#'     ratios, computed contemporaneously from \eqn{w_t} regardless of
+#'     \code{lag}.}
 #'   \item{\code{mean_diversification}}{Average diversification ratio.}
 #'   \item{\code{K}}{Number of assets.}
 #'   \item{\code{assets}}{Asset names.}
 #'   \item{\code{volatility}}{Standard deviation of realized portfolio returns.}
+#'   \item{\code{n_fallback}}{Number of periods in which the nonlinear solver
+#'     failed or did not converge and equal weights were used instead. Zero for
+#'     a clean run; a warning is issued once when it is positive.}
 #' }
 #'
 #' @details

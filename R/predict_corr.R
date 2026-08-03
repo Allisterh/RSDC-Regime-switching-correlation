@@ -209,6 +209,11 @@ rsdc_forecast <- function(method = c("tvtp", "noX", "const"),
       R[pair[1], pair[2]] <- R[pair[2], pair[1]] <- predicted_correl[t, i]
     }
 
+    # Same validation as the portfolio optimizers: a negative or non-finite
+    # "standard deviation" flips covariance signs through D %*% R %*% D, and an
+    # indefinite R is not a correlation matrix. Fail at the offending period
+    # rather than returning a silently wrong covariance.
+    .rsdc_check_cov_inputs(sigma_vals, R, t)
     D <- diag(sigma_vals)
     D %*% R %*% D
   })

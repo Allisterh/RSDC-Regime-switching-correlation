@@ -92,6 +92,11 @@ rsdc_forecast_ahead <- function(object, horizon = 10L, residuals = NULL,
                    ncol(X), ncol(X_future)))
     if (nrow(X_future) < horizon)
       stop("X_future must have at least 'horizon' rows.")
+    # A non-finite covariate propagates through the softmax into NA transition
+    # matrices and NA forecasts, with no error anywhere along the way.
+    if (any(!is.finite(X_future[seq_len(horizon), , drop = FALSE])))
+      stop("X_future must not contain NA/NaN/Inf values in the first ",
+           horizon, " row(s).")
   }
 
   reg <- matrix(NA_real_, horizon, N)

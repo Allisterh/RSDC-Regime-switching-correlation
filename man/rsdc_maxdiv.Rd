@@ -35,12 +35,20 @@ evaluation). If \code{TRUE}, weights chosen at \eqn{t-1} earn the period-\eqn{t}
 \value{
 \describe{
 \item{\code{weights}}{\eqn{T \times K} matrix of weights.}
-\item{\code{returns}}{Vector of realized portfolio returns \code{sum(y[t,] * weights[t,])}.}
-\item{\code{diversification_ratios}}{Vector of realized diversification ratios.}
+\item{\code{returns}}{Vector of realized portfolio returns:
+\code{sum(y[t,] * weights[t,])} when \code{lag = FALSE}, and
+\code{sum(y[t,] * weights[t-1,])} when \code{lag = TRUE}, in which case
+the first element is \code{NA}.}
+\item{\code{diversification_ratios}}{Vector of realized diversification
+ratios, computed contemporaneously from \eqn{w_t} regardless of
+\code{lag}.}
 \item{\code{mean_diversification}}{Average diversification ratio.}
 \item{\code{K}}{Number of assets.}
 \item{\code{assets}}{Asset names.}
 \item{\code{volatility}}{Standard deviation of realized portfolio returns.}
+\item{\code{n_fallback}}{Number of periods in which the nonlinear solver
+failed or did not converge and equal weights were used instead. Zero for
+a clean run; a warning is issued once when it is positive.}
 }
 }
 \description{

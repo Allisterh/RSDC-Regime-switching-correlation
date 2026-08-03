@@ -151,6 +151,9 @@ f_optim <- function(N, residuals, X, out_of_sample = FALSE, control = list()) {
     N = N,
     control = list(maxit = con$maxit)
   )
+  result_optim$convergence <- .rsdc_polish_code(
+    result_optim$convergence, result_optim$value,
+    rsdc_likelihood(de_best, y = y_optim, exog = X_optim, K = K, N = N))
 
   # Parameter processing
   optim_params <- result_optim$par
@@ -389,6 +392,9 @@ f_optim_noX <- function(N, residuals, out_of_sample = FALSE, control = list()) {
     y = y_optim, exog = NULL, K = K, N = N,
     control = list(maxit = con$maxit)
   )
+  optim_result$convergence <- .rsdc_polish_code(
+    optim_result$convergence, optim_result$value,
+    rsdc_likelihood(de_best, y = y_optim, exog = NULL, K = K, N = N))
 
   final_par <- optim_result$par
 
@@ -624,6 +630,9 @@ f_optim_const <- function(residuals, out_of_sample = FALSE, control = list()) {
     y = y_is, K = K,
     control = list(maxit = con$maxit)
   )
+  optim_result$convergence <- .rsdc_polish_code(
+    optim_result$convergence, optim_result$value,
+    neg_loglik_const(de_best, y = y_is, K = K))
 
   rho_vec <- optim_result$par
   R <- diag(K)
@@ -792,6 +801,12 @@ rsdc_estimate <- function(method = c("tvtp", "noX", "const"),
                           residuals, N = 2, X = NULL,
                           out_of_sample = FALSE, control = list()) {
   method <- match.arg(method)
+  # N must be a whole number: a fractional N propagates into the parameter
+  # counts, every candidate then fails rsdc_likelihood's length check, and the
+  # fit is returned with the infeasibility penalty reported as a log-likelihood.
+  if (!is.null(N) && (length(N) != 1L || !is.finite(N) || N != as.integer(N)))
+    stop("N must be a single whole number (got ", paste(format(N), collapse = ", "), ").")
+  if (!is.null(N)) N <- as.integer(N)
   if (method != "const" && !is.null(N) && N < 2)
     stop("N must be at least 2. Use method='const' for a single-regime model.")
 

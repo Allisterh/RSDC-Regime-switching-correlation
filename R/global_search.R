@@ -28,9 +28,19 @@
 .RSDC_LOGIT_BOX <- 4      # |softmax logit| bound for the noX (N >= 3) head
 .RSDC_PENALTY_MIN <- 1e9  # objective values at/above this are the infeasibility
                           # penalty (1e10), not a likelihood
-.RSDC_HESS_MAX  <- 1e8    # |Hessian| entries above this mean the penalty wall
-                          # fell inside optimHess's finite-difference step;
-                          # genuine log-likelihood curvature is far smaller
+
+# L-BFGS-B returns convergence 52 ("ABNORMAL_TERMINATION_IN_LNSRCH") when its
+# line search cannot improve on the point it started from. Since 1.7-0 the
+# global stage already returns an L-BFGS-B-refined point, so the polish step
+# below routinely starts at a converged optimum and 52 is the expected, benign
+# outcome there. Relabel it as converged when the objective did not
+# deteriorate, and leave every other code untouched.
+#' @noRd
+.rsdc_polish_code <- function(convergence, value, start_value) {
+  conv <- as.integer(convergence)
+  if (identical(conv, 52L) && is.finite(value) && is.finite(start_value) &&
+      value <= start_value + 1e-8) 0L else conv
+}
 .RSDC_AGREE_TOL <- 2.5    # log-lik tolerance of the replication (agreement)
                           # check across independent searches; refits of the
                           # same optimum from different seeds scatter by

@@ -15,14 +15,19 @@
 #' @return A variance-covariance matrix, or \code{NULL}.
 #' @importFrom stats optimHess
 #' @noRd
-.rsdc_vcov <- function(par, fn, ...) {
-  # The objectives return a large finite penalty (.RSDC_PENALTY) outside the
-  # feasible set, and optimHess differences the parameters by +/- ndeps
-  # (1e-3 by default). At a boundary optimum - a correlation within ~2e-3 of
-  # +/-1, or a nearly singular correlation matrix - the penalty wall therefore
-  # falls inside the differencing step and produces a huge but perfectly finite
-  # Hessian, whose inverse yields absurd (near-zero) standard errors. Refuse
-  # such a Hessian instead of reporting nonsense.
+.rsdc_vcov <- function(par, fn, ndeps = 1e-3, ...) {
+  # The objectives return a large finite penalty outside the feasible set, and
+  # optimHess differences each coordinate by +/- ndeps. At a boundary optimum -
+  # a correlation within ~2 * ndeps of +/-1, or a nearly singular correlation
+  # matrix - the penalty wall falls inside the differencing step and produces a
+  # huge but perfectly finite Hessian, whose inverse yields absurd (near-zero)
+  # standard errors.
+  #
+  # The test below is the exact condition rather than a magnitude heuristic:
+  # probe the objective at the points optimHess will actually visit and refuse
+  # only if one of them is penalized. A magnitude threshold on the Hessian
+  # cannot work here, because |H| is O(T) and O((1 - rho^2)^-2), so a
+  # legitimate long-sample, high-correlation fit can exceed any fixed bound.
   f0 <- tryCatch(fn(par, ...), error = function(e) NA_real_)
   if (!is.finite(f0) || f0 >= .RSDC_PENALTY_MIN) {
     warning("Standard errors are unavailable: the optimum lies on (or outside) ",
@@ -31,15 +36,24 @@
             call. = FALSE)
     return(NULL)
   }
-  H <- tryCatch(stats::optimHess(par, fn, ...), error = function(e) NULL)
-  if (is.null(H) || any(!is.finite(H))) return(NULL)
-  if (max(abs(H)) >= .RSDC_HESS_MAX) {
-    warning("Standard errors are unavailable: the numerical Hessian is ",
-            "penalty-contaminated (a parameter sits within the finite-difference ",
-            "step of its feasible boundary). Refit at an interior optimum.",
+  probes <- unlist(lapply(seq_along(par), function(i) {
+    step <- c(ndeps, 2 * ndeps)
+    vapply(c(par[i] + step, par[i] - step), function(v) {
+      p <- par; p[i] <- v
+      tryCatch(fn(p, ...), error = function(e) NA_real_)
+    }, numeric(1))
+  }))
+  if (any(!is.finite(probes)) || any(probes >= .RSDC_PENALTY_MIN)) {
+    warning("Standard errors are unavailable: the finite-difference step used ",
+            "for the numerical Hessian reaches outside the feasible set (a ",
+            "parameter sits within ", 2 * ndeps, " of its boundary), so the ",
+            "Hessian would be penalty-contaminated. Refit at an interior optimum.",
             call. = FALSE)
     return(NULL)
   }
+  H <- tryCatch(stats::optimHess(par, fn, ..., control = list(ndeps = rep(ndeps, length(par)))),
+                error = function(e) NULL)
+  if (is.null(H) || any(!is.finite(H))) return(NULL)
   V <- tryCatch(solve(H), error = function(e) NULL)
   if (is.null(V) || any(!is.finite(V))) return(NULL)
   V
